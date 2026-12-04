@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Passkey QR Direct</string>
+    <string name="status_scanning">QRコードをかざしてください（パスキー用QRを検出すると、そのまま指紋認証の画面が開きます）</string>
+    <string name="status_handed_off">パスキー画面を開きました</string>
+    <string name="status_non_fido">パスキー用ではないQRです。下に内容を表示しました（自動では開きません）</string>
+    <string name="error_no_fido_handler">この端末では、アプリからシステムのパスキー処理へQRを引き渡せませんでした。この方式が使えない端末である可能性があります。</string>
+    <string name="error_handoff_failed">パスキー画面を開けませんでした。もう一度お試しください。</string>
+    <string name="error_no_handler_generic">開けるアプリが見つかりませんでした</string>
+    <string name="error_no_camera_permission">カメラの許可が必要です</string>
+    <string name="error_camera_start">カメラを起動できませんでした</string>
+    <string name="rescan">再スキャン</string>
+    <string name="open_link">リンクを開く</string>
+</resources>
