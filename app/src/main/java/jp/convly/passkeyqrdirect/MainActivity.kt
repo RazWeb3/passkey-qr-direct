@@ -48,12 +48,9 @@ import java.util.concurrent.Executors
  * Background: Chromium's CableAuthenticatorActivity documents that it is the
  * target for "Intents from Play Services when a FIDO QR code has been
  * scanned" and that it handles ACTION_VIEW intents carrying a FIDO URL.
- * Real-device verification (2026-12-04, OPPO CPH2639 / Android 16) confirmed
- * that an ACTION_VIEW fired by this app is routed the same way — straight to
- * the system fingerprint screen, with no chooser and no extra intermediate
- * screen, and the PC login completed. Routing is ultimately up to the OS /
- * Play services on each device, so if no component handles the intent,
- * [ActivityNotFoundException] is caught below and surfaced to the user.
+ * Routing is ultimately up to the OS / Play services on each device, so if
+ * no component handles the intent, [ActivityNotFoundException] is caught
+ * below and surfaced to the user.
  */
 class MainActivity : AppCompatActivity() {
 

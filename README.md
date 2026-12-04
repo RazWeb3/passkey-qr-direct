@@ -35,19 +35,6 @@ Step 3 is a pure relay tap. This app removes it.
 - No analytics, no ads, no accounts, no data collection of any kind.
 - See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
-## Verified behaviour
-
-- **OPPO CPH2639 (Android 16):** scanning a PC passkey QR with this app completed the
-  login directly — no "Use passkey" tap, no app chooser. ✅
-- **Pixel 6a (Android 17):** an early test ended with "No passkeys available"; this was
-  traced to the phone being signed in with a different Google account than the one
-  holding the passkey (an account mismatch, not an app failure). If you see that message,
-  check which account your passkey is stored in first.
-
-Whether the handoff works can depend on the device and OS version, because the final
-routing of a `FIDO:/` intent is done by the OS / Google Play services. If no component
-accepts the intent, the app catches `ActivityNotFoundException` and shows an error.
-
 ## Build
 
 Requirements: JDK 17, Android SDK (platform android-34, build-tools 34.x).
@@ -60,14 +47,6 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 
 - Package: `jp.convly.passkeyqrdirect` · Min SDK 24 · Target SDK 34
 - AGP 8.5.2 / Kotlin 2.0.20 / Gradle 8.9 (via the wrapper)
-
-## Known limitations / roadmap
-
-- On 16 KB page-size devices a compatibility warning may appear, because some bundled
-  native libraries (CameraX / ML Kit) are not yet 16 KB aligned. It is a warning only
-  and does not affect the scan or the handoff.
-- Raising the target SDK and shipping 16 KB-aligned libraries is planned before any
-  Google Play release.
 
 ## 日本語
 
