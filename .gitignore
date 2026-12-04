@@ -9,3 +9,5 @@ captures/
 .idea/
 *.tar.gz
 *.apk
+keystore.properties
+*.jks
