@@ -23,8 +23,8 @@ android {
         applicationId = "jp.convly.passkeyqrdirect"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
     }
 
     if (keystorePropsFile.exists()) {
@@ -40,7 +40,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 obfuscation/shrinking is required by Google Play's DEX
+            // code optimization quality threshold (>= 25% in each of
+            // optimization / obfuscation / shrinking for apps whose DEX
+            // exceeds 10 MB; enforced from February 2027). With minify
+            // disabled the release scored 1% obfuscation and was flagged
+            // in Play Console, so it stays enabled.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
