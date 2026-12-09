@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -62,6 +63,11 @@ class MainActivity : AppCompatActivity() {
     private var lastHandoffPayload: String? = null
     private var lastHandoffAtMs: Long = 0L
 
+    /** Camera control for the 2x zoom toggle; set once the camera is bound. */
+    private var cameraControl: CameraControl? = null
+    private var maxZoomRatio: Float = ZOOM_RATIO_2X
+    private var isZoomed: Boolean = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -76,9 +82,13 @@ class MainActivity : AppCompatActivity() {
             // Manual reset: clear the dedupe window so the same QR can fire again.
             lastHandoffPayload = null
             lastHandoffAtMs = 0L
+            resetZoom()
             setStatus(getString(R.string.status_scanning))
             binding.decodedText.text = ""
             binding.openButton.visibility = View.GONE
+        }
+        binding.zoomButton.setOnClickListener {
+            setZoomed(!isZoomed)
         }
         binding.openButton.setOnClickListener {
             val url = binding.decodedText.text.toString()
@@ -130,9 +140,16 @@ class MainActivity : AppCompatActivity() {
 
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(
+                val camera = provider.bindToLifecycle(
                     this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
                 )
+                cameraControl = camera.cameraControl
+                maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio
+                    ?: ZOOM_RATIO_2X
+                // A rebind (e.g. after rotation) starts at 1x; keep the
+                // toggle's label in sync with the actual camera state.
+                isZoomed = false
+                binding.zoomButton.text = getString(R.string.zoom_to_2x)
             } catch (e: Exception) {
                 Log.e(TAG, "Camera bind failed", e)
                 setStatus(getString(R.string.error_camera_start))
@@ -184,6 +201,7 @@ class MainActivity : AppCompatActivity() {
         lastHandoffPayload = payload
         lastHandoffAtMs = now
 
+        resetZoom()
         vibrateBriefly()
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(payload)))
@@ -224,6 +242,23 @@ class MainActivity : AppCompatActivity() {
         binding.statusText.text = text
     }
 
+    /**
+     * Toggle between 1x and 2x digital zoom. The button label always names
+     * the ratio a tap will switch *to*, so the current state reads at a
+     * glance from the preview itself. Capped at the device's maximum.
+     */
+    private fun setZoomed(zoomed: Boolean) {
+        isZoomed = zoomed
+        val ratio = if (zoomed) minOf(ZOOM_RATIO_2X, maxZoomRatio) else 1.0f
+        cameraControl?.setZoomRatio(ratio)
+        binding.zoomButton.text =
+            getString(if (zoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
+    }
+
+    private fun resetZoom() {
+        if (isZoomed) setZoomed(false)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         analysisExecutor.shutdown()
@@ -237,5 +272,7 @@ class MainActivity : AppCompatActivity() {
 
         /** Passkey QR codes are single-use and short-lived; 15 s is plenty. */
         private const val DEDUPE_WINDOW_MS = 15_000L
+
+        private const val ZOOM_RATIO_2X = 2.0f
     }
 }

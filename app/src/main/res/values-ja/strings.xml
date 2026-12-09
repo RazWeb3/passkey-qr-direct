@@ -10,5 +10,7 @@
     <string name="error_no_camera_permission">カメラの許可が必要です</string>
     <string name="error_camera_start">カメラを起動できませんでした</string>
     <string name="rescan">再スキャン</string>
+    <string name="zoom_to_2x">2倍</string>
+    <string name="zoom_to_1x">1倍</string>
     <string name="open_link">リンクを開く</string>
 </resources>

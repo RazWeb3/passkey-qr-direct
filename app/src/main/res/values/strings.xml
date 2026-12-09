@@ -10,5 +10,7 @@
     <string name="error_no_camera_permission">Camera permission is required</string>
     <string name="error_camera_start">Could not start the camera</string>
     <string name="rescan">Rescan</string>
+    <string name="zoom_to_2x">2x</string>
+    <string name="zoom_to_1x">1x</string>
     <string name="open_link">Open link</string>
 </resources>
