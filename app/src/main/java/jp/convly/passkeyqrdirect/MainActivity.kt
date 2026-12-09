@@ -70,6 +70,10 @@ class MainActivity : AppCompatActivity() {
     private var maxZoomRatio: Float = ZOOM_RATIO_2X
     private var isZoomed: Boolean = false
 
+    private val prefs by lazy {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -92,6 +96,15 @@ class MainActivity : AppCompatActivity() {
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .build()
         barcodeScanner = BarcodeScanning.getClient(options)
+
+        // Restore the last used zoom state. The camera hardware always
+        // restarts at 1x when it is (re)opened, so the saved state is
+        // re-applied on bind and on every resume (see applyZoomState);
+        // without that, the toggle label kept the previous state while
+        // the actual zoom fell back to 1x after reopening the app.
+        isZoomed = prefs.getBoolean(KEY_ZOOMED, false)
+        binding.zoomButton.text =
+            getString(if (isZoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
 
         binding.rescanButton.setOnClickListener {
             // Manual reset: clear the dedupe window so the same QR can fire again.
@@ -161,10 +174,10 @@ class MainActivity : AppCompatActivity() {
                 cameraControl = camera.cameraControl
                 maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio
                     ?: ZOOM_RATIO_2X
-                // A rebind (e.g. after rotation) starts at 1x; keep the
-                // toggle's label in sync with the actual camera state.
-                isZoomed = false
-                binding.zoomButton.text = getString(R.string.zoom_to_2x)
+                // A fresh bind starts the camera at 1x; re-apply the
+                // saved zoom state so the actual ratio and the toggle
+                // label agree.
+                applyZoomState()
             } catch (e: Exception) {
                 Log.e(TAG, "Camera bind failed", e)
                 setStatus(getString(R.string.error_camera_start))
@@ -258,16 +271,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Toggle between 1x and 2x digital zoom. The button label always names
-     * the ratio a tap will switch *to*, so the current state reads at a
+     * Toggle between 1x and 2x digital zoom. The chosen state is saved,
+     * so reopening the app restores the last used zoom for both the
+     * camera and the toggle label. The button label always names the
+     * ratio a tap will switch *to*, so the current state reads at a
      * glance from the preview itself. Capped at the device's maximum.
      */
     private fun setZoomed(zoomed: Boolean) {
         isZoomed = zoomed
-        val ratio = if (zoomed) minOf(ZOOM_RATIO_2X, maxZoomRatio) else 1.0f
+        prefs.edit().putBoolean(KEY_ZOOMED, zoomed).apply()
+        applyZoomState()
+    }
+
+    /** Push the current zoom state to the camera and the toggle label. */
+    private fun applyZoomState() {
+        val ratio = if (isZoomed) minOf(ZOOM_RATIO_2X, maxZoomRatio) else 1.0f
         cameraControl?.setZoomRatio(ratio)
         binding.zoomButton.text =
-            getString(if (zoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
+            getString(if (isZoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Leaving the app closes the camera and returning reopens it at
+        // 1x; re-apply the saved zoom state so it cannot drift from the
+        // toggle label.
+        if (cameraControl != null) applyZoomState()
     }
 
     private fun resetZoom() {
@@ -284,6 +313,8 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "PasskeyQrDirect"
         private const val REQUEST_CAMERA_PERMISSION = 10
         private const val FIDO_PREFIX = "FIDO:/"
+        private const val PREFS_NAME = "passkey_qr_direct"
+        private const val KEY_ZOOMED = "zoomed"
 
         /** Passkey QR codes are single-use and short-lived; 15 s is plenty. */
         private const val DEDUPE_WINDOW_MS = 15_000L
