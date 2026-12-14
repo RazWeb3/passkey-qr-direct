@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zoom_segment_selected">#2E5CA8</color>
+    <color name="zoom_segment_stroke">#A8C0E8</color>
+    <color name="zoom_segment_unchecked_text">#A8C0E8</color>
+</resources>

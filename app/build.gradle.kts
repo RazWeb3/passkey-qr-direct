@@ -23,8 +23,8 @@ android {
         applicationId = "jp.convly.passkeyqrdirect"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.1.4"
     }
 
     if (keystorePropsFile.exists()) {
@@ -83,4 +83,6 @@ dependencies {
 
     // ML Kit barcode scanning (bundled model, works offline)
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Right segment of the 1x/2x selector: filled navy when selected. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <shape android:shape="rectangle">
+            <corners
+                android:topRightRadius="24dp"
+                android:bottomRightRadius="24dp" />
+            <solid android:color="@color/zoom_segment_selected" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners
+                android:topRightRadius="24dp"
+                android:bottomRightRadius="24dp" />
+            <solid android:color="@android:color/transparent" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/zoom_segment_stroke" />
+        </shape>
+    </item>
+</selector>

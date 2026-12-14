@@ -65,10 +65,12 @@ class MainActivity : AppCompatActivity() {
     private var lastHandoffPayload: String? = null
     private var lastHandoffAtMs: Long = 0L
 
-    /** Camera control for the 2x zoom toggle; set once the camera is bound. */
+    /** Camera control for the zoom selector; set once the camera is bound. */
     private var cameraControl: CameraControl? = null
-    private var maxZoomRatio: Float = ZOOM_RATIO_2X
-    private var isZoomed: Boolean = false
+    private var maxZoomRatio: Float = ZoomState.ZOOM_RATIO_2X
+
+    /** Selected zoom; created in onCreate from the saved preference. */
+    private lateinit var zoomState: ZoomState
 
     private val prefs by lazy {
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -97,27 +99,29 @@ class MainActivity : AppCompatActivity() {
             .build()
         barcodeScanner = BarcodeScanning.getClient(options)
 
-        // Restore the last used zoom state. The camera hardware always
-        // restarts at 1x when it is (re)opened, so the saved state is
-        // re-applied on bind and on every resume (see applyZoomState);
-        // without that, the toggle label kept the previous state while
-        // the actual zoom fell back to 1x after reopening the app.
-        isZoomed = prefs.getBoolean(KEY_ZOOMED, false)
-        binding.zoomButton.text =
-            getString(if (isZoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
+        // Restore the last used zoom. The camera hardware always
+        // restarts at 1x when it is (re)opened, so the saved selection
+        // is re-applied on bind and on every resume (see
+        // applyZoomState); without that, the selector kept the previous
+        // state while the actual zoom fell back to 1x after reopening
+        // the app.
+        zoomState = ZoomState(prefs.getBoolean(KEY_ZOOMED, false)) { zoomed ->
+            prefs.edit().putBoolean(KEY_ZOOMED, zoomed).apply()
+        }
+        applyZoomState()
 
         binding.rescanButton.setOnClickListener {
             // Manual reset: clear the dedupe window so the same QR can fire again.
             lastHandoffPayload = null
             lastHandoffAtMs = 0L
-            resetZoom()
+            // The zoom selection is kept: Rescan only re-arms scanning.
+            zoomState.onRescan()
             setStatus(getString(R.string.status_scanning))
             binding.decodedText.text = ""
             binding.openButton.visibility = View.GONE
         }
-        binding.zoomButton.setOnClickListener {
-            setZoomed(!isZoomed)
-        }
+        binding.zoom1xButton.setOnClickListener { setZoomed(false) }
+        binding.zoom2xButton.setOnClickListener { setZoomed(true) }
         binding.openButton.setOnClickListener {
             val url = binding.decodedText.text.toString()
             if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
@@ -173,10 +177,10 @@ class MainActivity : AppCompatActivity() {
                 )
                 cameraControl = camera.cameraControl
                 maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio
-                    ?: ZOOM_RATIO_2X
+                    ?: ZoomState.ZOOM_RATIO_2X
                 // A fresh bind starts the camera at 1x; re-apply the
-                // saved zoom state so the actual ratio and the toggle
-                // label agree.
+                // saved selection so the actual ratio and the selector
+                // agree.
                 applyZoomState()
             } catch (e: Exception) {
                 Log.e(TAG, "Camera bind failed", e)
@@ -229,7 +233,10 @@ class MainActivity : AppCompatActivity() {
         lastHandoffPayload = payload
         lastHandoffAtMs = now
 
-        resetZoom()
+        // Keep the zoom selection for the next launch: the user chose
+        // it for this screen and distance, and a QR read immediately
+        // after switching to 2x must not revert the next launch to 1x.
+        zoomState.onQrHandedOff()
         vibrateBriefly()
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(payload)))
@@ -271,36 +278,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Toggle between 1x and 2x digital zoom. The chosen state is saved,
-     * so reopening the app restores the last used zoom for both the
-     * camera and the toggle label. The button label always names the
-     * ratio a tap will switch *to*, so the current state reads at a
-     * glance from the preview itself. Capped at the device's maximum.
+     * Select 1x or 2x digital zoom. The choice is saved, so reopening
+     * the app restores the last used zoom for both the camera and the
+     * selector. The selector shows the *current* ratio as the filled
+     * segment. Capped at the device's maximum.
      */
     private fun setZoomed(zoomed: Boolean) {
-        isZoomed = zoomed
-        prefs.edit().putBoolean(KEY_ZOOMED, zoomed).apply()
+        zoomState.select(zoomed)
         applyZoomState()
     }
 
-    /** Push the current zoom state to the camera and the toggle label. */
+    /** Push the current zoom selection to the camera and the selector. */
     private fun applyZoomState() {
-        val ratio = if (isZoomed) minOf(ZOOM_RATIO_2X, maxZoomRatio) else 1.0f
-        cameraControl?.setZoomRatio(ratio)
-        binding.zoomButton.text =
-            getString(if (isZoomed) R.string.zoom_to_1x else R.string.zoom_to_2x)
+        cameraControl?.setZoomRatio(zoomState.ratio(maxZoomRatio))
+        binding.zoom1xButton.isChecked = !zoomState.isZoomed
+        binding.zoom2xButton.isChecked = zoomState.isZoomed
     }
 
     override fun onResume() {
         super.onResume()
         // Leaving the app closes the camera and returning reopens it at
-        // 1x; re-apply the saved zoom state so it cannot drift from the
-        // toggle label.
+        // 1x; re-apply the saved selection so it cannot drift from the
+        // selector.
         if (cameraControl != null) applyZoomState()
-    }
-
-    private fun resetZoom() {
-        if (isZoomed) setZoomed(false)
     }
 
     override fun onDestroy() {
@@ -319,6 +319,5 @@ class MainActivity : AppCompatActivity() {
         /** Passkey QR codes are single-use and short-lived; 15 s is plenty. */
         private const val DEDUPE_WINDOW_MS = 15_000L
 
-        private const val ZOOM_RATIO_2X = 2.0f
     }
 }

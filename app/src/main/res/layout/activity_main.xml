@@ -51,12 +51,45 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <Button
-            android:id="@+id/zoomButton"
+        <!-- Segmented 1x/2x selector: the filled segment is the current
+             ratio, so the state reads at a glance. -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:backgroundTint="#404040"
-            android:text="@string/zoom_to_2x" />
+            android:orientation="horizontal">
+
+            <ToggleButton
+                android:id="@+id/zoom1xButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/zoom_segment_left"
+                android:contentDescription="@string/zoom_1x_description"
+                android:minWidth="64dp"
+                android:minHeight="48dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/zoom_1x"
+                android:textAllCaps="false"
+                android:textColor="@color/zoom_segment_text"
+                android:textOff="@string/zoom_1x"
+                android:textOn="@string/zoom_1x"
+                android:textSize="15sp" />
+
+            <ToggleButton
+                android:id="@+id/zoom2xButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/zoom_segment_right"
+                android:contentDescription="@string/zoom_2x_description"
+                android:minWidth="64dp"
+                android:minHeight="48dp"
+                android:paddingHorizontal="16dp"
+                android:text="@string/zoom_2x"
+                android:textAllCaps="false"
+                android:textColor="@color/zoom_segment_text"
+                android:textOff="@string/zoom_2x"
+                android:textOn="@string/zoom_2x"
+                android:textSize="15sp" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>
