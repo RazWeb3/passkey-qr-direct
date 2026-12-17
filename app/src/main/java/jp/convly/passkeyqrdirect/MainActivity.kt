@@ -69,6 +69,9 @@ class MainActivity : AppCompatActivity() {
     private var cameraControl: CameraControl? = null
     private var maxZoomRatio: Float = ZoomState.ZOOM_RATIO_2X
 
+    /** Guards camera start against double binds and allows retry. */
+    private val cameraStartState = CameraStartState()
+
     /** Selected zoom; created in onCreate from the saved preference. */
     private lateinit var zoomState: ZoomState
 
@@ -116,7 +119,14 @@ class MainActivity : AppCompatActivity() {
             lastHandoffAtMs = 0L
             // The zoom selection is kept: Rescan only re-arms scanning.
             zoomState.onRescan()
-            setStatus(getString(R.string.status_scanning))
+            if (allPermissionsGranted()) {
+                setStatus(getString(R.string.status_scanning))
+                // Also retries a previously failed start; no-op when
+                // already bound or starting.
+                startCamera()
+            } else {
+                setStatus(getString(R.string.error_no_camera_permission))
+            }
             binding.decodedText.text = ""
             binding.openButton.visibility = View.GONE
         }
@@ -157,36 +167,56 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Single guarded entry point for starting the camera. Called from
+     * onCreate, the permission result, onResume and Rescan; the guard
+     * makes it a no-op without permission, while a start is in flight,
+     * or once bound. Any failure returns to idle so a later trigger can
+     * retry instead of crashing or staying stuck.
+     */
     private fun startCamera() {
-        val providerFuture = ProcessCameraProvider.getInstance(this)
-        providerFuture.addListener({
-            val provider = providerFuture.get()
+        if (!cameraStartState.tryBeginStart(allPermissionsGranted())) return
+        try {
+            val providerFuture = ProcessCameraProvider.getInstance(this)
+            providerFuture.addListener({
+                try {
+                    val provider = providerFuture.get()
 
-            val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(binding.previewView.surfaceProvider)
-            }
-            val analysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-                .also { it.setAnalyzer(analysisExecutor, ::analyzeFrame) }
+                    val preview = Preview.Builder().build().also {
+                        it.setSurfaceProvider(binding.previewView.surfaceProvider)
+                    }
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { it.setAnalyzer(analysisExecutor, ::analyzeFrame) }
 
-            try {
-                provider.unbindAll()
-                val camera = provider.bindToLifecycle(
-                    this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
-                )
-                cameraControl = camera.cameraControl
-                maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio
-                    ?: ZoomState.ZOOM_RATIO_2X
-                // A fresh bind starts the camera at 1x; re-apply the
-                // saved selection so the actual ratio and the selector
-                // agree.
-                applyZoomState()
-            } catch (e: Exception) {
-                Log.e(TAG, "Camera bind failed", e)
-                setStatus(getString(R.string.error_camera_start))
-            }
-        }, ContextCompat.getMainExecutor(this))
+                    provider.unbindAll()
+                    val camera = provider.bindToLifecycle(
+                        this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
+                    )
+                    cameraControl = camera.cameraControl
+                    maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio
+                        ?: ZoomState.ZOOM_RATIO_2X
+                    cameraStartState.onStartSucceeded()
+                    // A fresh bind starts the camera at 1x; re-apply the
+                    // saved selection so the actual ratio and the selector
+                    // agree.
+                    applyZoomState()
+                    // Also clears a stale permission-error message after
+                    // returning from Settings with the permission granted.
+                    setStatus(getString(R.string.status_scanning))
+                } catch (e: Exception) {
+                    cameraStartState.onStartFailed()
+                    cameraControl = null
+                    Log.e(TAG, "Camera start failed", e)
+                    setStatus(getString(R.string.error_camera_start))
+                }
+            }, ContextCompat.getMainExecutor(this))
+        } catch (e: Exception) {
+            cameraStartState.onStartFailed()
+            Log.e(TAG, "Camera start failed", e)
+            setStatus(getString(R.string.error_camera_start))
+        }
     }
 
     private fun analyzeFrame(imageProxy: ImageProxy) {
@@ -300,7 +330,16 @@ class MainActivity : AppCompatActivity() {
         // Leaving the app closes the camera and returning reopens it at
         // 1x; re-apply the saved selection so it cannot drift from the
         // selector.
-        if (cameraControl != null) applyZoomState()
+        if (cameraStartState.isBound) {
+            if (cameraControl != null) applyZoomState()
+        } else {
+            // The user may have denied the permission, granted it in
+            // system Settings and come back: the Activity is not
+            // recreated and no permission callback fires, so this is the
+            // only place that sees it. startCamera() is a no-op without
+            // permission or while a start is already in flight.
+            startCamera()
+        }
     }
 
     override fun onDestroy() {
