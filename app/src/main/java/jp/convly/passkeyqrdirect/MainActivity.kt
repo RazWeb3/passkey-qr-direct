@@ -13,6 +13,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraControl
@@ -61,9 +62,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var barcodeScanner: BarcodeScanner
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
-    /** Payload of the last FIDO handoff and when it fired (dedupe window). */
-    private var lastHandoffPayload: String? = null
-    private var lastHandoffAtMs: Long = 0L
+    /** Suppresses repeated handoffs of the same QR (see HandoffDedupe). */
+    private val handoffDedupe = HandoffDedupe()
 
     /** Camera control for the zoom selector; set once the camera is bound. */
     private var cameraControl: CameraControl? = null
@@ -83,6 +83,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // Keeps the camera preview and decoded text out of recents
+        // thumbnails and screenshots.
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
 
         // Edge-to-edge is enforced at targetSdk 36: without this, the
         // bottom button row is drawn underneath the navigation bar and
@@ -115,8 +119,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.rescanButton.setOnClickListener {
             // Manual reset: clear the dedupe window so the same QR can fire again.
-            lastHandoffPayload = null
-            lastHandoffAtMs = 0L
+            handoffDedupe.reset()
             // The zoom selection is kept: Rescan only re-arms scanning.
             zoomState.onRescan()
             if (allPermissionsGranted()) {
@@ -134,7 +137,7 @@ class MainActivity : AppCompatActivity() {
         binding.zoom2xButton.setOnClickListener { setZoomed(true) }
         binding.openButton.setOnClickListener {
             val url = binding.decodedText.text.toString()
-            if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
+            if (isHttpUrl(url)) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (e: ActivityNotFoundException) {
@@ -228,20 +231,20 @@ class MainActivity : AppCompatActivity() {
         val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
         barcodeScanner.process(image)
             .addOnSuccessListener { barcodes ->
-                barcodes.firstOrNull()?.rawValue?.let { onQrDetected(it) }
+                selectBarcodeValue(barcodes.map { it.rawValue })?.let { onQrDetected(it) }
             }
             .addOnCompleteListener { imageProxy.close() }
     }
 
     private fun onQrDetected(value: String) {
         runOnUiThread {
-            if (value.startsWith(FIDO_PREFIX, ignoreCase = true)) {
+            if (isFidoPayload(value)) {
                 handOffToSystemPasskeyFlow(value)
             } else {
                 // Non-FIDO QR: show the text only, never auto-open anything.
-                binding.decodedText.text = value
+                binding.decodedText.text = sanitizeForDisplay(value)
                 binding.openButton.visibility =
-                    if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
+                    if (isHttpUrl(value)) {
                         View.VISIBLE
                     } else {
                         View.GONE
@@ -256,12 +259,8 @@ class MainActivity : AppCompatActivity() {
      * the stock camera waits for a user tap before doing exactly this.
      */
     private fun handOffToSystemPasskeyFlow(payload: String) {
-        val now = System.currentTimeMillis()
-        if (payload == lastHandoffPayload && now - lastHandoffAtMs < DEDUPE_WINDOW_MS) {
-            return // Same QR still in front of the camera; don't fire repeatedly.
-        }
-        lastHandoffPayload = payload
-        lastHandoffAtMs = now
+        // Same QR still in front of the camera: don't fire repeatedly.
+        if (!handoffDedupe.tryRecord(payload, System.currentTimeMillis())) return
 
         // Keep the zoom selection for the next launch: the user chose
         // it for this screen and distance, and a QR read immediately
@@ -275,10 +274,10 @@ class MainActivity : AppCompatActivity() {
             // No system component accepted the FIDO URI from a third-party
             // app on this device. On such a device the intent-handoff route
             // cannot remove the tap; see README.md.
-            Log.w(TAG, "No handler for FIDO URI", e)
+            Log.w(TAG, "No handler for FIDO URI (${e.javaClass.simpleName})")
             setStatus(getString(R.string.error_no_fido_handler))
         } catch (e: Exception) {
-            Log.w(TAG, "FIDO handoff failed", e)
+            Log.w(TAG, "FIDO handoff failed (${e.javaClass.simpleName})")
             setStatus(getString(R.string.error_handoff_failed))
         }
     }
@@ -351,12 +350,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "PasskeyQrDirect"
         private const val REQUEST_CAMERA_PERMISSION = 10
-        private const val FIDO_PREFIX = "FIDO:/"
         private const val PREFS_NAME = "passkey_qr_direct"
         private const val KEY_ZOOMED = "zoomed"
-
-        /** Passkey QR codes are single-use and short-lived; 15 s is plenty. */
-        private const val DEDUPE_WINDOW_MS = 15_000L
-
     }
 }

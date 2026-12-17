@@ -37,7 +37,7 @@ Step 3 is a pure relay tap. This app removes it.
 
 ## Build
 
-Requirements: JDK 17, Android SDK (platform android-34, build-tools 34.x).
+Requirements: JDK 17, Android SDK (platform android-36, build-tools 36.x).
 
 ```
 ./gradlew assembleDebug
@@ -45,8 +45,8 @@ Requirements: JDK 17, Android SDK (platform android-34, build-tools 34.x).
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-- Package: `jp.convly.passkeyqrdirect` · Min SDK 24 · Target SDK 34
-- AGP 8.5.2 / Kotlin 2.0.20 / Gradle 8.9 (via the wrapper)
+- Package: `jp.convly.passkeyqrdirect` · Min SDK 24 · Target SDK 36
+- AGP 8.7.3 / Kotlin 2.0.20 / Gradle 8.9 (via the wrapper)
 
 ## 日本語
 

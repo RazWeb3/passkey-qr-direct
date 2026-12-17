@@ -22,6 +22,8 @@
         android:id="@+id/decodedText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="4"
         android:paddingHorizontal="16dp"
         android:textIsSelectable="true"
         android:textSize="13sp" />
