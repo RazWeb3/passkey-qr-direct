@@ -81,6 +81,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            handoffDedupe.restore(
+                savedInstanceState.getString(KEY_DEDUPE_DIGEST),
+                savedInstanceState.getLong(KEY_DEDUPE_AT_MS),
+            )
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -347,10 +353,21 @@ class MainActivity : AppCompatActivity() {
         barcodeScanner.close()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Digest and timestamp only; the raw payload is never saved.
+        handoffDedupe.snapshot()?.let { (digest, atMs) ->
+            outState.putString(KEY_DEDUPE_DIGEST, digest)
+            outState.putLong(KEY_DEDUPE_AT_MS, atMs)
+        }
+    }
+
     companion object {
         private const val TAG = "PasskeyQrDirect"
         private const val REQUEST_CAMERA_PERMISSION = 10
         private const val PREFS_NAME = "passkey_qr_direct"
         private const val KEY_ZOOMED = "zoomed"
+        private const val KEY_DEDUPE_DIGEST = "dedupe_digest"
+        private const val KEY_DEDUPE_AT_MS = "dedupe_at_ms"
     }
 }

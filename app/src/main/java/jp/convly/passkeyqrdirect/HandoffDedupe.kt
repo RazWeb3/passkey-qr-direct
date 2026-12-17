@@ -36,6 +36,19 @@ class HandoffDedupe(
         lastAtMs = 0L
     }
 
+    /**
+     * Current state as (digest, timestamp), or null if nothing is
+     * recorded. Contains only the digest, never the payload.
+     */
+    fun snapshot(): Pair<String, Long>? =
+        lastDigest?.let { it to lastAtMs }
+
+    /** Restores state from [snapshot]; a null [digest] clears it. */
+    fun restore(digest: String?, atMs: Long) {
+        lastDigest = digest
+        lastAtMs = if (digest == null) 0L else atMs
+    }
+
     private fun sha256Hex(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
